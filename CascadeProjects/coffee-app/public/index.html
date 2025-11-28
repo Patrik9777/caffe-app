@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Magyarország Legolcsóbb Kávéi - IoT Tracker</title>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Georgia', serif;
+            background: linear-gradient(135deg, #6F4E37 0%, #8B6F47 50%, #A0826D 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            width: 100%;
+        }
+
+        header {
+            text-align: center;
+            color: #F5DEB3;
+            margin-bottom: 40px;
+            background: rgba(0, 0, 0, 0.2);
+            padding: 30px;
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+        }
+
+        header h1 {
+            font-size: 3em;
+            margin-bottom: 10px;
+            text-shadow: 3px 3px 6px rgba(0,0,0,0.5);
+            font-weight: bold;
+            letter-spacing: 2px;
+        }
+
+        header p {
+            font-size: 1.2em;
+            opacity: 0.95;
+            font-style: italic;
+        }
+
+        .content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: linear-gradient(135deg, #FFF8DC 0%, #FFEFD5 100%);
+            border-radius: 20px;
+            padding: 35px;
+            box-shadow: 0 15px 50px rgba(0,0,0,0.3);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            border: 3px solid #D2B48C;
+        }
+
+        .card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+        }
+
+        .card h2 {
+            color: #6F4E37;
+            margin-bottom: 25px;
+            font-size: 1.8em;
+            border-bottom: 4px solid #8B6F47;
+            padding-bottom: 15px;
+            font-weight: bold;
+        }
+
+        .coffee-item {
+            background: linear-gradient(135deg, #FFEFD5 0%, #FFE4B5 100%);
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 20px;
+            border-left: 8px solid #8B6F47;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .coffee-item.rank-1 {
+            border-left-color: #DAA520;
+            background: linear-gradient(135deg, #FFFACD 0%, #FFE4B5 100%);
+            box-shadow: 0 8px 20px rgba(218, 165, 32, 0.3);
+        }
+
+        .coffee-item.rank-2 {
+            border-left-color: #A0826D;
+            background: linear-gradient(135deg, #F5DEB3 0%, #FFEFD5 100%);
+        }
+
+        .rank-badge {
+            display: inline-block;
+            background: #8B6F47;
+            color: #FFF8DC;
+            padding: 8px 16px;
+            border-radius: 25px;
+            font-size: 0.9em;
+            font-weight: bold;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .rank-1 .rank-badge {
+            background: #DAA520;
+            color: #333;
+        }
+
+        .rank-2 .rank-badge {
+            background: #A0826D;
+            color: #FFF8DC;
+        }
+
+        .coffee-name {
+            font-size: 1.3em;
+            font-weight: bold;
+            color: #6F4E37;
+            margin-bottom: 10px;
+        }
+
+        .coffee-brand {
+            color: #8B6F47;
+            font-size: 1em;
+            margin-bottom: 8px;
+            font-style: italic;
+        }
+
+        .coffee-source {
+            color: #A0826D;
+            font-size: 0.9em;
+            margin-bottom: 12px;
+            font-weight: bold;
+        }
+
+        .price-tag {
+            font-size: 2.2em;
+            font-weight: bold;
+            color: #8B4513;
+            margin-top: 15px;
+        }
+
+        .price-tag::after {
+            content: ' Ft';
+            font-size: 0.7em;
+            margin-left: 8px;
+        }
+
+
+        .loading {
+            text-align: center;
+            color: #F5DEB3;
+            font-size: 1.1em;
+        }
+
+        .spinner {
+            border: 4px solid rgba(245, 222, 179, 0.3);
+            border-top: 4px solid #F5DEB3;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error {
+            background: #8B4513;
+            color: #FFF8DC;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            border-left: 5px solid #DAA520;
+        }
+
+        .timestamp {
+            color: #8B6F47;
+            font-size: 0.85em;
+            margin-top: 15px;
+            text-align: right;
+            font-style: italic;
+        }
+
+        @media (max-width: 768px) {
+            .content {
+                grid-template-columns: 1fr;
+            }
+
+            header h1 {
+                font-size: 2em;
+            }
+
+            .price-tag {
+                font-size: 1.8em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Magyarország Legolcsóbb Kávéi</h1>
+            <p>IoT-alapú valós idejű árkövetés</p>
+        </header>
+
+        <div class="content">
+            <div class="card">
+                <h2>Legolcsóbb Kávék</h2>
+                <div id="coffees-container">
+                    <div class="loading">
+                        <div class="spinner"></div>
+                        <p>Adatok betöltése...</p>
+                    </div>
+                </div>
+                <div class="timestamp" id="timestamp"></div>
+            </div>
+
+            <div class="card">
+                <h2>Szerver Státusz</h2>
+                <div id="status-container">
+                    <div class="loading">
+                        <div class="spinner"></div>
+                        <p>Kapcsolódás...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const socket = io();
+
+        // Request coffee data on load
+        function loadCoffeeData() {
+            fetch('/api/cheapest-coffees')
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success && data.data.length > 0) {
+                        displayCoffees(data.data);
+                        document.getElementById('timestamp').textContent = 
+                            `Frissítve: ${new Date(data.timestamp).toLocaleString('hu-HU')}`;
+                    } else {
+                        displayError('Nem sikerült az adatok betöltése');
+                    }
+                })
+                .catch(err => {
+                    console.error('Error:', err);
+                    displayError('Hálózati hiba: ' + err.message);
+                });
+        }
+
+        function displayCoffees(coffees) {
+            const container = document.getElementById('coffees-container');
+            container.innerHTML = coffees.map((coffee, index) => `
+                <div class="coffee-item rank-${index + 1}">
+                    <span class="rank-badge">#${index + 1} Legolcsóbb</span>
+                    <div class="coffee-name">${escapeHtml(coffee.name)}</div>
+                    <div class="coffee-brand">Márka: ${escapeHtml(coffee.brand)}</div>
+                    ${coffee.source ? `<div class="coffee-source">Forrás: ${escapeHtml(coffee.source)}</div>` : ''}
+                    <div class="price-tag">${coffee.price.toFixed(0)}</div>
+                </div>
+            `).join('');
+        }
+
+        function displayError(message) {
+            const container = document.getElementById('coffees-container');
+            container.innerHTML = `<div class="error">${escapeHtml(message)}</div>`;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // WebSocket events
+        socket.on('connect', () => {
+            console.log('Connected to server');
+            updateStatus('Csatlakozva', true);
+            socket.emit('request-devices');
+        });
+
+        socket.on('disconnect', () => {
+            console.log('Disconnected from server');
+            updateStatus('Szétkapcsolva', false);
+        });
+
+
+        function updateStatus(message, connected) {
+            const container = document.getElementById('status-container');
+            const statusColor = connected ? '#4caf50' : '#ff6b6b';
+            const statusText = connected ? 'Online' : 'Offline';
+            
+            container.innerHTML = `
+                <div style="text-align: center;">
+                    <div style="font-size: 3em; margin-bottom: 10px;">
+                        ${connected ? '✓' : '✗'}
+                    </div>
+                    <div style="color: ${statusColor}; font-size: 1.2em; font-weight: bold; margin-bottom: 10px;">
+                        ${statusText}
+                    </div>
+                    <div style="color: #666;">
+                        ${message}
+                    </div>
+                    <div style="margin-top: 15px; color: #999; font-size: 0.9em;">
+                        Szerver: http://localhost:3001
+                    </div>
+                </div>
+            `;
+        }
+
+
+        // Initial load
+        loadCoffeeData();
+
+        // Refresh coffee data every 5 minutes
+        setInterval(loadCoffeeData, 5 * 60 * 1000);
+
+    </script>
+</body>
+</html>
